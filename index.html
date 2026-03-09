@@ -7,26 +7,328 @@
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <header>
-        <h1>Bienvenidos a Ratones Lectores</h1>
-    </header>
-    <main>
-        <section>
-            <h2>Acerca de la Aplicación</h2>
-            <p>Esta aplicación está diseñada para ayudar a los usuarios a explorar y leer contenidos variado.</p>
-        </section>
-        <section>
-            <h2>Funcionalidades</h2>
-            <ul>
-                <li>Acceso a lecturas variopintas</li>
-                <li>Interfaz amigable</li>
-                <li>Herramientas de seguimiento de lecturas</li>
-            </ul>
-        </section>
-    </main>
-    <footer>
-        <p>&copy; 2026 Ratones Lectores. Todos los derechos reservados.</p>
-    </footer>
-    <script src="script.js"></script>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+
+const LIBROS_MUESTRA = [
+  { id: 1, titulo: "Cien años de soledad", autor: "Gabriel García Márquez", resena: "Una obra maestra del realismo mágico. La saga de la familia Buendía es hipnótica e inigualable.", calificacion: 5, portada: null, fecha: "2024-01-15" },
+  { id: 2, titulo: "El nombre del viento", autor: "Patrick Rothfuss", resena: "La historia de Kvothe narrada en primera persona es brillante. La prosa es poética y envolvente.", calificacion: 5, portada: null, fecha: "2024-02-20" },
+  { id: 3, titulo: "Sapiens", autor: "Yuval Noah Harari", resena: "Una visión fascinante de la historia de la humanidad. Cambia la perspectiva sobre quiénes somos.", calificacion: 4, portada: null, fecha: "2024-03-10" },
+];
+
+function Estrellas({ valor, onChange, soloLectura = false }) {
+  const [hover, setHover] = useState(0);
+  return (
+    <div style={{ display:"flex", gap:4 }}>
+      {[1,2,3,4,5].map(n => (
+        <span key={n}
+          onClick={() => !soloLectura && onChange && onChange(n)}
+          onMouseEnter={() => !soloLectura && setHover(n)}
+          onMouseLeave={() => !soloLectura && setHover(0)}
+          style={{
+            fontSize: soloLectura ? 14 : 30,
+            cursor: soloLectura ? "default" : "pointer",
+            color: n <= (hover || valor) ? "#f59e0b" : "#dde3f0",
+            transition: "color 0.12s, transform 0.1s",
+            transform: !soloLectura && hover === n ? "scale(1.2)" : "scale(1)",
+            display: "inline-block", userSelect: "none",
+          }}
+        >★</span>
+      ))}
+    </div>
+  );
+}
+
+function PortadaDefault({ titulo }) {
+  const cols = ["#1e40af","#065f46","#6b21a8","#92400e","#155e75"];
+  const c = cols[titulo.length % cols.length];
+  return (
+    <div style={{ width:"100%", height:"100%", background:`linear-gradient(160deg,${c},#0f172a)`, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:10 }}>
+      <div style={{ fontSize:22, opacity:0.4, marginBottom:4 }}>📖</div>
+      <div style={{ color:"rgba(255,255,255,0.65)", fontSize:9, textAlign:"center", fontWeight:600, lineHeight:1.3, overflow:"hidden", display:"-webkit-box", WebkitLineClamp:4, WebkitBoxOrient:"vertical", letterSpacing:"0.02em" }}>{titulo.toUpperCase()}</div>
+    </div>
+  );
+}
+
+function MenuTresPuntos({ onEditar, onEliminar }) {
+  const [abierto, setAbierto] = useState(false);
+  const ref = useRef();
+  useEffect(() => {
+    const cerrar = (e) => { if (ref.current && !ref.current.contains(e.target)) setAbierto(false); };
+    document.addEventListener("mousedown", cerrar);
+    return () => document.removeEventListener("mousedown", cerrar);
+  }, []);
+  return (
+    <div ref={ref} style={{ position:"relative", flexShrink:0 }}>
+      <button className="tres-puntos-btn" onClick={() => setAbierto(v => !v)}>⋯</button>
+      {abierto && (
+        <div className="menu-dropdown">
+          <button className="menu-opcion" style={{ color:"#1a1f2e" }} onClick={() => { onEditar(); setAbierto(false); }}>✎&nbsp;&nbsp;Editar</button>
+          <div style={{ height:1, background:"#eef1f7", margin:"2px 0" }} />
+          <button className="menu-opcion" style={{ color:"#dc2626" }} onClick={() => { onEliminar(); setAbierto(false); }}>✕&nbsp;&nbsp;Eliminar</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ModalEditar({ libro, onGuardar, onCerrar }) {
+  const [titulo, setTitulo] = useState(libro.titulo);
+  const [autor, setAutor] = useState(libro.autor || "");
+  const [resena, setResena] = useState(libro.resena || "");
+  const [calificacion, setCalificacion] = useState(libro.calificacion);
+  const [portada, setPortada] = useState(libro.portada);
+  const inputArchivo = useRef();
+  const manejarImagen = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = ev => setPortada(ev.target.result); r.readAsDataURL(f);
+  };
+  return (
+    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onCerrar()}>
+      <div className="modal-sheet">
+        <div style={{ width:40, height:4, background:"#dde3f0", borderRadius:4, margin:"8px auto 20px" }} />
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+          <span style={{ fontSize:18, fontWeight:700, color:"#0f172a" }}>Editar libro</span>
+          <button onClick={onCerrar} style={{ background:"none", border:"none", color:"#9aa3b8", fontSize:20, cursor:"pointer", width:32, height:32, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+        </div>
+        <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+          {[{l:"Título *",v:titulo,s:setTitulo,p:"Nombre del libro"},{l:"Autor",v:autor,s:setAutor,p:"Nombre del autor"}].map(({l,v,s,p}) => (
+            <div key={l}>
+              <label className="label-campo">{l}</label>
+              <input className="input-campo" value={v} onChange={e=>s(e.target.value)} placeholder={p} />
+            </div>
+          ))}
+          <div>
+            <label className="label-campo">Calificación</label>
+            <Estrellas valor={calificacion} onChange={setCalificacion} />
+          </div>
+          <div>
+            <label className="label-campo">Portada</label>
+            <div onClick={() => inputArchivo.current.click()} style={{ border:`2px dashed ${portada?"#dc2626":"#dde3f0"}`, borderRadius:10, height:portada?120:72, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", overflow:"hidden", background: portada?"#000":"#f8faff" }}>
+              {portada ? <img src={portada} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} /> : <span style={{ color:"#9aa3b8", fontSize:14 }}>📷 Cambiar portada</span>}
+            </div>
+            <input ref={inputArchivo} type="file" accept="image/*" onChange={manejarImagen} style={{ display:"none" }} />
+          </div>
+          <div>
+            <label className="label-campo">Reseña</label>
+            <textarea className="input-campo" rows={3} value={resena} onChange={e=>setResena(e.target.value)} placeholder="¿Qué te pareció el libro?" />
+          </div>
+          <div style={{ display:"flex", gap:10, marginTop:4 }}>
+            <button className="btn-secundario" onClick={onCerrar} style={{ flex:1, padding:"12px" }}>Cancelar</button>
+            <button className="btn-primario" onClick={() => onGuardar({titulo,autor,resena,calificacion,portada})} style={{ flex:2 }}>Guardar cambios</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TarjetaLibro({ libro, onEliminar, onEditar }) {
+  const [expandido, setExpandido] = useState(false);
+  const [editando, setEditando] = useState(false);
+  return (
+    <>
+      {editando && <ModalEditar libro={libro} onGuardar={d => { onEditar(libro.id, d); setEditando(false); }} onCerrar={() => setEditando(false)} />}
+      <div className="tarjeta tarjeta-card">
+        <div style={{ display:"flex" }}>
+          <div style={{ width:88, minHeight:118, flexShrink:0, overflow:"hidden" }}>
+            {libro.portada ? <img src={libro.portada} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} /> : <PortadaDefault titulo={libro.titulo} />}
+          </div>
+          <div style={{ flex:1, padding:"13px 13px 11px" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:6 }}>
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ fontSize:16, fontWeight:700, lineHeight:1.3, marginBottom:2, color:"#0f172a", letterSpacing:"-0.01em" }}>{libro.titulo}</div>
+                {libro.autor && <div style={{ color:"#6b7898", fontSize:13, marginBottom:6 }}>{libro.autor}</div>}
+              </div>
+              <MenuTresPuntos onEditar={() => setEditando(true)} onEliminar={() => onEliminar(libro.id)} />
+            </div>
+            <Estrellas valor={libro.calificacion} soloLectura />
+            {libro.resena && (
+              <div style={{ marginTop:7 }}>
+                <div style={{ color:"#4b5a7a", fontSize:13, lineHeight:1.55, overflow:"hidden", display:"-webkit-box", WebkitLineClamp:expandido?999:2, WebkitBoxOrient:"vertical" }}>{libro.resena}</div>
+                {libro.resena.length > 80 && <button className="ver-mas-btn" onClick={() => setExpandido(!expandido)}>{expandido?"Ver menos":"Ver más"}</button>}
+              </div>
+            )}
+            {libro.fecha && <div style={{ color:"#9aa3b8", fontSize:11, marginTop:6 }}>{new Date(libro.fecha).toLocaleDateString("es-ES",{year:"numeric",month:"long",day:"numeric"})}</div>}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PestañaAnadir({ onAgregar }) {
+  const [titulo, setTitulo] = useState("");
+  const [autor, setAutor] = useState("");
+  const [resena, setResena] = useState("");
+  const [calificacion, setCalificacion] = useState(0);
+  const [portada, setPortada] = useState(null);
+  const [error, setError] = useState("");
+  const [exito, setExito] = useState(false);
+  const inputArchivo = useRef();
+  const manejarImagen = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = ev => setPortada(ev.target.result); r.readAsDataURL(f);
+  };
+  const manejarEnvio = () => {
+    if (!titulo.trim()) { setError("El título es obligatorio."); return; }
+    if (!calificacion) { setError("Por favor, selecciona una calificación."); return; }
+    setError("");
+    onAgregar({ titulo, autor, resena, calificacion, portada, fecha: new Date().toISOString().split("T")[0] });
+    setTitulo(""); setAutor(""); setResena(""); setCalificacion(0); setPortada(null);
+    setExito(true); setTimeout(() => setExito(false), 2500);
+  };
+  return (
+    <div style={{ padding:"24px 20px 120px", maxWidth:540, margin:"0 auto" }}>
+      <div style={{ fontSize:22, fontWeight:800, color:"#0f172a", letterSpacing:"-0.03em", marginBottom:22 }}>Añadir libro</div>
+      <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+        <div>
+          <label className="label-campo">Título *</label>
+          <input className="input-campo" value={titulo} onChange={e=>setTitulo(e.target.value)} placeholder="Nombre del libro" />
+        </div>
+        <div>
+          <label className="label-campo">Autor</label>
+          <input className="input-campo" value={autor} onChange={e=>setAutor(e.target.value)} placeholder="Nombre del autor" />
+        </div>
+        <div>
+          <label className="label-campo">Calificación *</label>
+          <Estrellas valor={calificacion} onChange={setCalificacion} />
+        </div>
+        <div>
+          <label className="label-campo">Portada</label>
+          <div onClick={() => inputArchivo.current.click()}
+            style={{ border:`2px dashed ${portada?"#dc2626":"#dde3f0"}`, borderRadius:12, height:portada?160:96, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", transition:"all 0.18s", overflow:"hidden", background: portada?"#000":"#f8faff" }}>
+            {portada
+              ? <img src={portada} alt="" style={{ width:"100%",height:"100%",objectFit:"cover" }} />
+              : <div style={{ textAlign:"center",color:"#9aa3b8" }}><div style={{ fontSize:24,marginBottom:6 }}>📷</div><div style={{ fontSize:13, fontWeight:500 }}>Toca para subir portada</div></div>
+            }
+          </div>
+          <input ref={inputArchivo} type="file" accept="image/*" onChange={manejarImagen} style={{ display:"none" }} />
+        </div>
+        <div>
+          <label className="label-campo">Reseña</label>
+          <textarea className="input-campo" rows={4} value={resena} onChange={e=>setResena(e.target.value)} placeholder="¿Qué te pareció el libro?" />
+        </div>
+        {error && <div style={{ background:"#fef2f2", border:"1px solid #fecaca", borderRadius:10, padding:"10px 14px", fontSize:14, color:"#dc2626", fontWeight:500 }}>{error}</div>}
+        {exito && <div style={{ background:"#f0fdf4", border:"1px solid #bbf7d0", borderRadius:10, padding:"10px 14px", fontSize:14, color:"#16a34a", fontWeight:500 }}>✓ Libro añadido correctamente</div>}
+        <button className="btn-primario" onClick={manejarEnvio} style={{ marginTop:4 }}>Añadir a la biblioteca</button>
+      </div>
+    </div>
+  );
+}
+
+function PestañaBiblioteca({ libros, onEliminar, onEditar, onCargarMuestra }) {
+  const [busqueda, setBusqueda] = useState("");
+  const [ordenar, setOrdenar] = useState("reciente");
+  const filtrados = libros
+    .filter(l => !busqueda || l.titulo.toLowerCase().includes(busqueda.toLowerCase()) || (l.autor||"").toLowerCase().includes(busqueda.toLowerCase()))
+    .sort((a,b) => ordenar==="calificacion"?b.calificacion-a.calificacion:ordenar==="titulo"?a.titulo.localeCompare(b.titulo):b.id-a.id);
+  return (
+    <div style={{ padding:"24px 20px 120px", maxWidth:540, margin:"0 auto" }}>
+      <div style={{ fontSize:22, fontWeight:800, color:"#0f172a", letterSpacing:"-0.03em", marginBottom:18 }}>Mi biblioteca</div>
+      {libros.length === 0 ? (
+        <div style={{ textAlign:"center", padding:"60px 20px", border:"2px dashed #dde3f0", borderRadius:16, background:"#fff" }}>
+          <div style={{ fontSize:52, marginBottom:14 }}>📖</div>
+          <div style={{ fontSize:18, fontWeight:700, color:"#1a1f2e", marginBottom:8 }}>Tu biblioteca está vacía</div>
+          <div style={{ color:"#6b7898", fontSize:14, marginBottom:22, lineHeight:1.5 }}>Añade tu primer libro desde la pestaña "Añadir".</div>
+          <button className="btn-secundario" onClick={onCargarMuestra}>📚 Cargar datos de muestra</button>
+        </div>
+      ) : (
+        <>
+          <div style={{ display:"flex", gap:10, marginBottom:16, alignItems:"center" }}>
+            <div style={{ flex:1, position:"relative" }}>
+              <span style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color:"#9aa3b8", fontSize:14, pointerEvents:"none" }}>🔍</span>
+              <input className="input-campo" value={busqueda} onChange={e=>setBusqueda(e.target.value)} placeholder="Buscar..." style={{ height:42, padding:"0 14px 0 36px", resize:"none" }} />
+            </div>
+            <select className="input-campo" value={ordenar} onChange={e=>setOrdenar(e.target.value)} style={{ width:138, height:42, padding:"0 28px 0 10px", resize:"none", fontSize:13 }}>
+              <option value="reciente">Más reciente</option>
+              <option value="calificacion">Mejor valorado</option>
+              <option value="titulo">Alfabético</option>
+            </select>
+          </div>
+          {filtrados.length === 0
+            ? <div style={{ textAlign:"center", padding:40, color:"#9aa3b8", fontWeight:500 }}>No se encontraron libros.</div>
+            : <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+                {filtrados.map(l => <TarjetaLibro key={l.id} libro={l} onEliminar={onEliminar} onEditar={onEditar} />)}
+              </div>
+          }
+        </>
+      )}
+    </div>
+  );
+}
+
+function App() {
+  const [pestana, setPestana] = useState("biblioteca");
+  const [libros, setLibros] = useState([]);
+
+  const agregarLibro = l => {
+    setLibros(p => [{ ...l, id: Date.now() }, ...p]);
+    setPestana("biblioteca");
+  };
+  const eliminarLibro = id => setLibros(p => p.filter(l => l.id !== id));
+  const editarLibro = (id, d) => setLibros(p => p.map(l => l.id === id ? { ...l, ...d } : l));
+  const cargarMuestra = () => {
+    setLibros(prev => {
+      const ex = new Set(prev.map(l=>l.titulo));
+      return [...LIBROS_MUESTRA.filter(l=>!ex.has(l.titulo)).map(l=>({...l,id:Date.now()+Math.random()})), ...prev];
+    });
+  };
+  const promedio = libros.length ? (libros.reduce((s,l)=>s+l.calificacion,0)/libros.length).toFixed(1) : 0;
+
+  return (
+    <div style={{ minHeight:"100vh" }}>
+      {/* Header */}
+      <header style={{ borderBottom:"1.5px solid #e8edf5", padding:"0 20px", display:"grid", gridTemplateColumns:"1fr auto 1fr", alignItems:"center", background:"#fff", position:"sticky", top:0, zIndex:100, height:56, boxShadow:"0 1px 8px rgba(0,0,0,0.05)" }}>
+        <div>
+          <h1 style={{ fontSize:17, fontWeight:800, color:"#0f172a", letterSpacing:"-0.03em" }}>Ratones lectores</h1>
+        </div>
+        <div style={{ display:"flex", justifyContent:"center" }}>
+          {libros.length > 0 && (
+            <div style={{ display:"grid", gridTemplateColumns:"80px 1.5px 80px", alignItems:"center", gap:"0 14px" }}>
+              <div style={{ textAlign:"center" }}>
+                <div style={{ fontSize:14, fontWeight:800, color:"#dc2626", letterSpacing:"-0.02em", lineHeight:1.2 }}>{libros.length}</div>
+                <div style={{ fontSize:9, color:"#6b7898", fontWeight:600, letterSpacing:"0.05em", textTransform:"uppercase", marginTop:1 }}>Libros</div>
+              </div>
+              <div style={{ background:"#fecaca", width:"1.5px", height:"28px", justifySelf:"center" }} />
+              <div style={{ textAlign:"center" }}>
+                <div style={{ fontSize:14, fontWeight:800, color:"#dc2626", letterSpacing:"-0.02em", lineHeight:1.2 }}>{promedio}★</div>
+                <div style={{ fontSize:9, color:"#6b7898", fontWeight:600, letterSpacing:"0.05em", textTransform:"uppercase", marginTop:1 }}>Promedio</div>
+              </div>
+            </div>
+          )}
+        </div>
+        <div style={{ display:"flex", justifyContent:"flex-end" }}>
+          <button className="btn-secundario" onClick={cargarMuestra} style={{ fontSize:12, padding:"6px 12px" }}>📚 Muestra</button>
+        </div>
+      </header>
+
+      {/* Content */}
+      <div>
+        {pestana === "anadir"
+          ? <PestañaAnadir onAgregar={agregarLibro} />
+          : <PestañaBiblioteca libros={libros} onEliminar={eliminarLibro} onEditar={editarLibro} onCargarMuestra={cargarMuestra} />
+        }
+      </div>
+
+      {/* Tab bar */}
+      <nav className="tab-bar">
+        {[
+          { id:"biblioteca", icon:"📚", label:"Biblioteca" },
+          { id:"anadir",     icon:"➕", label:"Añadir" },
+        ].map(t => (
+          <button key={t.id} className={`tab-btn ${pestana===t.id?"activo":""}`} onClick={() => setPestana(t.id)}>
+            <span className="tab-icon">{t.icon}</span>
+            <span className="tab-label">{t.label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
 </body>
 </html>
